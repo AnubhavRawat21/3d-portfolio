@@ -1,111 +1,167 @@
-import React, { Suspense } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { ReactLenis } from 'lenis/react';
-import { Leva } from 'leva';
-import * as THREE from 'three';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Experience } from './components/Experience';
-import { LockTronSection } from './components/LockTronSection';
-import { Loader } from './components/Loader';
-import { CustomCursor } from './components/CustomCursor';
-import { AboutSection } from './components/AboutSection';
-import { TimelineSection } from './components/TimelineSection';
-import { Footer } from './components/Footer';
-import './locktron.css';
-import './index.css';
+import React, { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import TetrisLoader from "./components/TetrisLoader";
+import PerspectiveTunnelHero from "./components/PerspectiveTunnelHero";
+import PortfolioMain from "./components/PortfolioMain";
+import "./index.css";
 
-gsap.registerPlugin(ScrollTrigger);
+// Always start with dark mode unless user previously cached light mode
+const getInitialTheme = () => {
+  if (typeof window !== "undefined") {
+    try {
+      const cached = localStorage.getItem("portfolio-theme");
+      if (cached === "light" || cached === "dark") return cached;
+    } catch {
+      // ignore
+    }
+  }
+  return "dark"; // "start with dark mode always"
+};
 
-function CameraScrollRig() {
-  const cameraRef = React.useRef(null);
+export default function App() {
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [hasEntered, setHasEntered] = useState(false);
+  const [theme, setTheme] = useState(getInitialTheme);
+  const [rippleOverlay, setRippleOverlay] = useState(null);
 
-  React.useLayoutEffect(() => {
-    const ctx = gsap.context(() => {
-      // Map the entire page scroll to a deep dive into the Z-axis
-      // Start (Hero) = Z: 5
-      // Middle (LockTron) = Z: -25
-      // End (About) = Z: -80
-      gsap.to(cameraRef.current.position, {
-        z: -80, 
-        ease: 'none',
-        scrollTrigger: {
-          trigger: '#scroll-container', // Bind to the entire scrollable area
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 1, 
+  // Sync theme with document & body
+  useEffect(() => {
+    const isDark = theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.backgroundColor = isDark ? "#0C0C0C" : "#FFF4EC";
+    document.body.style.backgroundColor = isDark ? "#0C0C0C" : "#FFF4EC";
+  }, [theme]);
+
+  // Smooth circular pixel ripple transition originating from the button's click coordinates
+  const toggleTheme = (e) => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+
+    const x = e?.clientX ?? (typeof window !== "undefined" ? window.innerWidth / 2 : 500);
+    const y = e?.clientY ?? (typeof window !== "undefined" ? window.innerHeight / 2 : 500);
+
+    const maxRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    // If modern View Transitions API is supported
+    if (typeof document !== "undefined" && document.startViewTransition) {
+      const transition = document.startViewTransition(() => {
+        setTheme(nextTheme);
+        try {
+          localStorage.setItem("portfolio-theme", nextTheme);
+        } catch {
+          // ignore
         }
       });
-    });
-    return () => ctx.revert();
-  }, []);
 
-  // makeDefault overtakes the R3F Canvas global camera
-  return <perspectiveCamera ref={cameraRef} makeDefault position={[0, 0, 5]} fov={45} />;
-}
+      transition.ready.then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${maxRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 650,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          }
+        );
+      });
+    } else {
+      // Fallback animated overlay for browsers without View Transitions API
+      setRippleOverlay({
+        x,
+        y,
+        maxRadius,
+        targetColor: nextTheme === "dark" ? "#0C0C0C" : "#FFF4EC",
+        nextTheme,
+      });
+    }
+  };
 
-function App() {
-  const portalRef = React.useRef(null);
+  const handleRippleComplete = () => {
+    if (rippleOverlay) {
+      setTheme(rippleOverlay.nextTheme);
+      try {
+        localStorage.setItem("portfolio-theme", rippleOverlay.nextTheme);
+      } catch {
+        // ignore
+      }
+      setRippleOverlay(null);
+    }
+  };
+
+  const isDark = theme === "dark";
 
   return (
-    <>
-      {/* Target for Drei HTML portals so they stay strictly fixed to the viewport */}
-      <div ref={portalRef} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 5 }} />
-      
-      <ReactLenis root>
-      <CustomCursor />
-      <Loader />
+    <div
+      className={`min-h-screen w-full overflow-x-clip transition-colors duration-500 ${
+        isDark ? "bg-[#0C0C0C] text-[#F5F0E6]" : "bg-[#FFF4EC] text-[#4A3326]"
+      }`}
+    >
+      <AnimatePresence mode="wait">
+        {!hasLoaded ? (
+          <TetrisLoader
+            key="tetris-loader"
+            theme={theme}
+            onComplete={() => setHasLoaded(true)}
+          />
+        ) : !hasEntered ? (
+          <PerspectiveTunnelHero
+            key="tunnel-hero"
+            theme={theme}
+            onComplete={() => setHasEntered(true)}
+          >
+            <PortfolioMain
+              theme={theme}
+              skipEntrance
+            />
+          </PerspectiveTunnelHero>
+        ) : (
+          <PortfolioMain
+            key="portfolio-main"
+            theme={theme}
+            skipEntrance
+          />
+        )}
+      </AnimatePresence>
 
-      {/* HTML Foreground for Scroll Physics and Triggers */}
-      <div id="scroll-container" style={{ position: 'relative', zIndex: 10 }}>
-        
-        {/* Section 1: Hero (55vh) */}
-        <section id="hero-trigger" style={{ height: '55vh', pointerEvents: 'none' }}>
-          <div className="typography-layer">
-            <h1>Anubhav Rawat</h1>
-            <h2>B.Tech, CSE - Block Chain Technology</h2>
-          </div>
-        </section>
+      {/* Single Persistent Theme Toggle Button (Same fixed position on Hero & Main) */}
+      {hasLoaded && (
+        <button
+          onClick={toggleTheme}
+          className={`fixed top-6 right-6 z-50 flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-mono tracking-wider transition-all duration-300 shadow-lg backdrop-blur-md ${
+            isDark
+              ? "bg-[#161310]/85 border-[#8A6D1E]/40 text-[#C9A227] hover:border-[#C9A227]"
+              : "bg-[#FDFBF7]/90 border-[#4A3326]/20 text-[#4A3326] hover:border-[#C9A227]"
+          }`}
+          title="Toggle Dark / Light Theme"
+        >
+          <span>{isDark ? "☾ Dark" : "☼ Light"}</span>
+        </button>
+      )}
 
-        {/* Section 2: Lock Tron (Reduced to 60vh for faster scrolling) */}
-        <section id="locktron-trigger" style={{ height: '60vh', pointerEvents: 'none' }}>
-        </section>
-
-        {/* Phase 4 HTML Content Sections */}
-        <div id="about-section">
-          <AboutSection />
-        </div>
-        <TimelineSection />
-        <Footer />
-      </div>
-
-      {/* Fixed Background 3D Canvas */}
-      <Canvas
-        camera={{ position: [0, 0, 5], fov: 45 }}
-        style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0 }}
-        gl={{ antialias: true, alpha: true }}
-        eventSource={document.getElementById('root')}
-        eventPrefix="client"
-      >
-        <color attach="background" args={['#050505']} />
-        <fog attach="fog" args={['#050505', 10, 40]} />
-        <Suspense fallback={null}>
-            {/* The Camera Scroll logic binds the 3D Y-axis to window.scrollY */}
-            <CameraScrollRig />
-
-            {/* The Hero Experience stays at Y=0 */}
-            <Experience />
-            
-            {/* The LockTron Section is positioned deeper and responds to ScrollTrigger */}
-            <LockTronSection portal={portalRef} />
-        </Suspense>
-      </Canvas>
-
-      {/* Leva UI for the 'Playground' controllers */}
-      <Leva collapsed={false} fill={false} titleBar={{ title: 'Global Configurations' }} hidden />
-    </ReactLenis>
-    </>
+      {/* Fallback Ripple Overlay for non-ViewTransition environments */}
+      {rippleOverlay && (
+        <motion.div
+          className="fixed inset-0 pointer-events-none z-[9999]"
+          style={{ backgroundColor: rippleOverlay.targetColor }}
+          initial={{
+            clipPath: `circle(0px at ${rippleOverlay.x}px ${rippleOverlay.y}px)`,
+          }}
+          animate={{
+            clipPath: `circle(${rippleOverlay.maxRadius}px at ${rippleOverlay.x}px ${rippleOverlay.y}px)`,
+          }}
+          transition={{
+            duration: 0.65,
+            ease: [0.16, 1, 0.3, 1],
+          }}
+          onAnimationComplete={handleRippleComplete}
+        />
+      )}
+    </div>
   );
 }
-
-export default App;

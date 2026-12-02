@@ -1,3 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Lacquer&display=swap');
+@import "tailwindcss";
+
+.font-lacquer {
+  font-family: 'Lacquer', cursive, sans-serif;
+}
+
+.font-anton {
+  font-family: 'Anton', Impact, sans-serif;
+}
+
+.font-syne {
+  font-family: 'Syne', 'Outfit', sans-serif;
+}
+
+/* View Transition Ripple Setup */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Conveyor Belt Mechanical Track & Roller Animations */
+@keyframes conveyor-tread {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: -80px 0;
+  }
+}
+
+@keyframes roller-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+.animate-conveyor-tread {
+  animation: conveyor-tread 1.2s linear infinite;
+}
+
+.animate-roller-spin {
+  animation: roller-spin 2.4s linear infinite;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -5,10 +60,10 @@
 body, html {
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
-  background-color: #050505;
-  color: #ffffff;
+  background-color: #0C0C0C;
+  color: #F5F0E6;
   font-family: 'Space Grotesk', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
